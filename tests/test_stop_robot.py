@@ -25,14 +25,12 @@ class TestStopRobotFlow(unittest.IsolatedAsyncioTestCase):
 
                     if msg_type == "RegisterRobot":
                         response = {
-                            "Type": "RegisterRobotResponse",
+                            "Type": "ServerResponse",
                             "RequestId": msg.get("RequestId"),
                             "RobotId": assigned_robot_id,
                             "Payload": {"RobotId": assigned_robot_id},
                         }
                         await websocket.send(json.dumps(response))
-
-                    elif msg_type == "RegisterClient":
                         # Send MoveRobot
                         move_cmd = {
                             "Type": "MoveRobot",

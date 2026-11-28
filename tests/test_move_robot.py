@@ -25,14 +25,12 @@ class TestMoveRobotFlow(unittest.IsolatedAsyncioTestCase):
                     if msg_type == "RegisterRobot":
                         # Send registration response
                         response = {
-                            "Type": "RegisterRobotResponse",
+                            "Type": "ServerResponse",
                             "RequestId": msg.get("RequestId"),
                             "RobotId": assigned_robot_id,
                             "Payload": {"RobotId": assigned_robot_id},
                         }
                         await websocket.send(json.dumps(response))
-
-                    elif msg_type == "RegisterClient":
                         # Backend sends MoveRobot message as described by user
                         await asyncio.sleep(0.05)
                         move_cmd = {
@@ -71,16 +69,17 @@ class TestMoveRobotFlow(unittest.IsolatedAsyncioTestCase):
         # Verify robot arrived at (13.29, 20.33)
         self.assertEqual(nav.get_current_pose()[:2], (13.29, 20.33))
 
-        # Verify messages sequence: RegisterRobot, RegisterClient, RobotArrived
+        # Verify messages sequence: RegisterClient, RegisterRobot, RobotArrived
         msg_types = [m.get("Type") for m in received_messages]
         self.assertIn("RegisterRobot", msg_types)
         self.assertIn("RegisterClient", msg_types)
         self.assertIn("RobotArrived", msg_types)
 
-        # Check RobotArrived payload
+        self.assertLess(msg_types.index("RegisterClient"), msg_types.index("RegisterRobot"))
+
+        # Backend RobotArrivedHandler ignores the payload; it matches RobotId to the bound socket
         arrived_msg = next(m for m in received_messages if m.get("Type") == "RobotArrived")
-        self.assertEqual(arrived_msg["Payload"]["X"], 13.29)
-        self.assertEqual(arrived_msg["Payload"]["Y"], 20.33)
+        self.assertEqual(arrived_msg["RobotId"], "Robot_01")
 
 
 if __name__ == "__main__":

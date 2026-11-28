@@ -23,7 +23,7 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
                     if msg_type == "RegisterRobot":
                         # Server responds with assigned RobotId in PascalCase
                         response = {
-                            "Type": "RegisterRobotResponse",
+                            "Type": "ServerResponse",
                             "RequestId": msg.get("RequestId"),
                             "RobotId": assigned_robot_id,
                             "Payload": {
@@ -32,8 +32,6 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
                             },
                         }
                         await websocket.send(json.dumps(response))
-
-                    elif msg_type == "RegisterClient":
                         await asyncio.sleep(0.05)
                         break
             except websockets.exceptions.ConnectionClosed:
@@ -54,15 +52,13 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
             await server.wait_closed()
 
         self.assertEqual(len(received_messages), 2)
-        # Check RegisterRobot
-        self.assertEqual(received_messages[0]["Type"], "RegisterRobot")
-        self.assertEqual(received_messages[0]["Payload"]["Status"], "Idle")
+        # RegisterClient must precede RegisterRobot so the backend can bind RobotId to this socket
+        self.assertEqual(received_messages[0]["Type"], "RegisterClient")
+        self.assertEqual(received_messages[0]["Payload"], "Robot")
+        self.assertEqual(received_messages[1]["Type"], "RegisterRobot")
+        self.assertEqual(received_messages[1]["Payload"]["Status"], "Idle")
         # Check RobotId assigned
         self.assertEqual(agent.robot_id, assigned_robot_id)
-        # Check RegisterClient
-        self.assertEqual(received_messages[1]["Type"], "RegisterClient")
-        self.assertEqual(received_messages[1]["RobotId"], assigned_robot_id)
-        self.assertEqual(received_messages[1]["Payload"], "Robot")
         self.assertTrue(agent.is_client_registered)
 
     async def test_registration_flow_camel_case_response(self):
@@ -81,7 +77,7 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
                     msg_type = msg.get("Type") or msg.get("type")
                     if msg_type == "RegisterRobot":
                         response = {
-                            "type": "RegisterRobotResponse",
+                            "type": "ServerResponse",
                             "requestId": msg.get("RequestId"),
                             "robotId": assigned_robot_id,
                             "payload": {
@@ -90,8 +86,6 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
                             },
                         }
                         await websocket.send(json.dumps(response))
-
-                    elif msg_type == "RegisterClient":
                         await asyncio.sleep(0.05)
                         break
             except websockets.exceptions.ConnectionClosed:
@@ -112,9 +106,8 @@ class TestRegistrationFlow(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(received_messages), 2)
         self.assertEqual(agent.robot_id, assigned_robot_id)
-        self.assertEqual(received_messages[1]["Type"], "RegisterClient")
-        self.assertEqual(received_messages[1]["RobotId"], assigned_robot_id)
-        self.assertEqual(received_messages[1]["Payload"], "Robot")
+        self.assertEqual(received_messages[0]["Type"], "RegisterClient")
+        self.assertEqual(received_messages[1]["Type"], "RegisterRobot")
         self.assertTrue(agent.is_client_registered)
 
 

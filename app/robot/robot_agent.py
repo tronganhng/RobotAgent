@@ -24,9 +24,10 @@ class RobotAgent:
 
     Registration flow:
     1. Connect to Fleet Backend WebSocket endpoint.
-    2. Send 'RegisterRobot' request with initial robot state.
-    3. Receive assigned 'RobotId' from server.
-    4. Send 'RegisterClient' message with ClientType = 'Robot' and assigned RobotId.
+    2. Send 'RegisterClient' with ClientType = 'Robot' so the backend tracks this socket as a robot socket.
+    3. Send 'RegisterRobot' with initial robot state; the backend binds the assigned RobotId to that socket.
+    4. Receive assigned 'RobotId' (ServerResponse). In Simulation mode the backend drops robot
+       messages, so the RobotId arrives only after it broadcasts SetSystemMode (Operation).
     """
 
     def __init__(
@@ -313,9 +314,10 @@ class RobotAgent:
                 listener_task = asyncio.create_task(self.listen())
                 self._state_publisher_task = asyncio.create_task(self.publish_state())
 
-                await self.register_robot()
-                await asyncio.wait_for(self._registration_event.wait(), timeout=10.0)
+                # RegisterClient must come first: the backend only binds RobotId to sockets
+                # already registered as Robot, otherwise commands fail with "not connected".
                 await self.register_client()
+                await self.register_robot()
 
                 try:
                     await websocket.wait_closed()
