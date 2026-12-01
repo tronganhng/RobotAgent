@@ -4,6 +4,7 @@ import enum
 import datetime
 import json
 import logging
+import math
 from typing import Any, Dict, Optional
 import websockets
 from websockets.exceptions import ConnectionClosed
@@ -120,6 +121,14 @@ class RobotAgent:
         await self._cancel_current_motion()
         self.robot_state["Status"] = RobotStatus.Idle.value
         logger.info("Robot stopped successfully.")
+
+    def _approach_yaw(self, x: float, y: float) -> float:
+        """Face the goal from the current pose, so Nav2 need not spin in place on arrival."""
+        cur_x, cur_y, cur_yaw, _ = self.navigation.get_current_pose()
+        # shortcut: straight-line bearing, not the planned path's final heading; use the path end if curved routes still jitter.
+        if math.hypot(x - cur_x, y - cur_y) < 0.05:
+            return cur_yaw
+        return math.atan2(y - cur_y, x - cur_x)
 
     async def _execute_move(self, x: float, y: float, yaw: float = 0.0) -> None:
         """Executes navigation to (x, y, yaw radians) asynchronously."""
@@ -238,6 +247,8 @@ class RobotAgent:
             coords = parse_move_pose(payload)
             if coords is not None:
                 x, y, yaw = coords
+                if yaw is None:
+                    yaw = self._approach_yaw(x, y)
                 logger.info(f"Received MoveRobot command -> target: ({x}, {y}), yaw={yaw}. Starting navigation...")
                 # Cancel existing movement task if running
                 await self._cancel_current_motion()

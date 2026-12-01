@@ -51,16 +51,17 @@ def parse_move_coordinates(payload: Any) -> Optional[Tuple[float, float]]:
     return None
 
 
-def parse_move_pose(payload: Any) -> Optional[Tuple[float, float, float]]:
-    """Read [x, y, yaw] or {X, Y, Yaw}; legacy XY defaults yaw to zero radians."""
+def parse_move_pose(payload: Any) -> Optional[Tuple[float, float, Optional[float]]]:
+    """Read [x, y, yaw] or {X, Y, Yaw}; yaw is None when the payload omits it."""
     coords = parse_move_coordinates(payload)
     if coords is None:
         return None
-    yaw = 0.0
     if isinstance(payload, (list, tuple)) and len(payload) >= 3:
         yaw = payload[2]
-    elif isinstance(payload, dict):
-        yaw = payload.get("Yaw") if "Yaw" in payload else payload.get("yaw", 0.0)
+    elif isinstance(payload, dict) and ("Yaw" in payload or "yaw" in payload):
+        yaw = payload.get("Yaw") if "Yaw" in payload else payload.get("yaw")
+    else:
+        return (*coords, None) if all(math.isfinite(value) for value in coords) else None
     try:
         if isinstance(yaw, bool):
             return None

@@ -1,4 +1,5 @@
 import json
+import math
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
@@ -19,8 +20,10 @@ class TestMoveYaw(unittest.IsolatedAsyncioTestCase):
             ([-3.2704083, 4.136275, -1.6755782], (-3.2704083, 4.136275, -1.6755782)),
             ({"X": 3, "Y": 4, "Yaw": -1.6}, (3., 4., -1.6)),
             ({"x": 3, "y": 4, "yaw": 0}, (3., 4., 0.)),
-            ([3, 4], (3., 4., 0.)),
-            ({"x": 3, "y": 4}, (3., 4., 0.)),
+            # No yaw: face the goal from the current pose (MockNavigation starts at 0,0).
+            ([3, 4], (3., 4., math.atan2(4, 3))),
+            ({"x": 3, "y": 4}, (3., 4., math.atan2(4, 3))),
+            ([0, 0], (0., 0., 0.)),
         ):
             with self.subTest(payload=payload):
                 navigation.navigate_to.reset_mock()
